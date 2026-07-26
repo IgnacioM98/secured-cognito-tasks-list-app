@@ -1,15 +1,17 @@
 {
   "expo": {
-    "name": "amplify-test-auth-app",
+    "name": "Auth Taks Test App",
     "slug": "amplify-test-auth-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.igmilla.testauthapp"
     },
     "android": {
+      "package": "com.igmilla.testauthapp",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

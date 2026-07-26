@@ -2,6 +2,7 @@
 
 # dependencies
 node_modules/
+**/node_modules/
 
 # Expo
 .expo/
@@ -32,10 +33,9 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+.vscode/
 
 # typescript
 *.tsbuildinfo
 
-# generated native folders
-/ios
-/android

@@ -1,0 +1,19 @@
+{
+  "name": "@mytest/ui",
+  "version": "1.0.0",
+  "description": "Library of reusable UI components for React Native",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "@types/react-native": "^0.72.8",
+    "typescript": "~6.0.3"
+  }
+}
