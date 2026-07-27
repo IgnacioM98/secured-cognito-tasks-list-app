@@ -1,23 +1,24 @@
 import { verifyJwtScope } from "./jwtDecoder";
 import { TaskModel } from "../models/TaskModel";
+import { LoggerService } from "../observability/LoggerService";
 
 export class CognitoAuthorizerMiddleware {
   private static mockTasks: TaskModel[] = [
     {
-      task_id: "1",
-      title_text: "Configurar proyecto con Amplify y React Native",
-      description_text: "Establecer la estructura base y la autenticación",
-      is_completed: true,
-      created_at_iso: new Date().toISOString(),
-      owner_user_id: "demo-user-id",
+      taskId: "1",
+      titleText: "Configurar proyecto con Amplify y React Native",
+      descriptionText: "Establecer la estructura base y la autenticación",
+      isCompleted: true,
+      createdAtIso: new Date().toISOString(),
+      ownerUserId: "demo-user-id",
     },
     {
-      task_id: "2",
-      title_text: "Implementar Autorización por Scopes (AuthZ)",
-      description_text: "Verificación de JWT y scopes de Cognito en el middleware",
-      is_completed: false,
-      created_at_iso: new Date().toISOString(),
-      owner_user_id: "demo-user-id",
+      taskId: "2",
+      titleText: "Implementar Autorización por Scopes (AuthZ)",
+      descriptionText: "Verificación de JWT y scopes de Cognito en el middleware",
+      isCompleted: false,
+      createdAtIso: new Date().toISOString(),
+      ownerUserId: "demo-user-id",
     },
   ];
 
@@ -26,15 +27,24 @@ export class CognitoAuthorizerMiddleware {
     requiredScopes: string[] = ["tasks/read", "aws.cognito.signin.user.admin"],
   ): { status: number; data: any; message?: string } {
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      LoggerService.logAuthZCheck("/tasks", requiredScopes, false, 401);
       return {
         status: 401,
         data: null,
-        message: "Header Authorization con formato Bearer no proporcionado (401 Unauthorized)",
+        message:
+          "Header Authorization con formato Bearer no proporcionado (401 Unauthorized)",
       };
     }
 
     const token = authHeader.split(" ")[1];
     const verification = verifyJwtScope(token, requiredScopes);
+
+    LoggerService.logAuthZCheck(
+      "/tasks",
+      requiredScopes,
+      verification.authorized,
+      verification.statusCode,
+    );
 
     if (!verification.authorized) {
       return {

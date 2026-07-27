@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuthStore, useTaskStore } from "../../state/stores";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useFocusEffect } from "@react-navigation/native";
 import { RootStackParamList } from "../../navigation/types";
 import { ScreenNames } from "../../screens/types";
 
@@ -16,17 +17,23 @@ export const useTaskListViewModel = (navigation: TaskListNavigationProp) => {
   const { tasks, isLoading, error, fetchTasks, toggleTaskCompleted, deleteTask } =
     useTaskStore();
 
-  useEffect(() => {
-    if (user?.userId) {
-      fetchTasks(user.userId);
-    }
-  }, [user?.userId, fetchTasks]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const handleRefresh = () => {
-    if (user?.userId) {
-      fetchTasks(user.userId);
-    }
-  };
+  useFocusEffect(
+    useCallback(() => {
+      const userId = user?.userId || "demo-user-id";
+      fetchTasks(userId);
+    }, [user?.userId, fetchTasks]),
+  );
+
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    const userId = user?.userId || "demo-user-id";
+    await fetchTasks(userId);
+    setTimeout(() => {
+      setIsRefreshing(false);
+    }, 400);
+  }, [user?.userId, fetchTasks]);
 
   const handleNavigateToProfile = () => {
     navigation.navigate(ScreenNames.Profile);
@@ -40,6 +47,7 @@ export const useTaskListViewModel = (navigation: TaskListNavigationProp) => {
     user,
     tasks,
     isLoading,
+    isRefreshing,
     error,
     handleRefresh,
     toggleTaskCompleted,

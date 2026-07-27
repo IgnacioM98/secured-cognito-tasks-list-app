@@ -1,11 +1,7 @@
 import { User } from "../entities/User";
 
 export type AuthNextStep =
-  | "DONE"
-  | "CONFIRM_MFA"
-  | "CONFIRM_SIGN_UP"
-  | "CONFIRM_RESET_PASSWORD"
-  | "UNKNOWN";
+  "DONE" | "CONFIRM_MFA" | "CONFIRM_SIGN_UP" | "CONFIRM_RESET_PASSWORD" | "UNKNOWN";
 
 export interface SignInResult {
   isSignedIn: boolean;
@@ -36,15 +32,11 @@ export interface IAuthRepository {
   confirmSignUp(email: string, code: string): Promise<SignUpResult>;
   resendSignUpCode(email: string): Promise<void>;
   resetPassword(email: string): Promise<ResetPasswordResult>;
-  confirmResetPassword(
-    email: string,
-    code: string,
-    newPassword: string
-  ): Promise<void>;
+  confirmResetPassword(email: string, code: string, newPassword: string): Promise<void>;
   signOut(): Promise<void>;
   getCurrentUser(): Promise<User | null>;
   getTokens(): Promise<AuthTokens | null>;
   refreshTokens(forceRefresh?: boolean): Promise<AuthTokens | null>;
   saveRefreshToken(refreshToken: string): Promise<void>;
+  signInWithSocialProvider(provider: "Google" | "Apple"): Promise<void>;
 }
-

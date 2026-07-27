@@ -68,7 +68,8 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md - 2,
+    paddingVertical: spacing.sm + 2,
+    minHeight: 48,
     borderRadius: borderRadii.md,
     ...typography.body,
     color: colors.textPrimary,

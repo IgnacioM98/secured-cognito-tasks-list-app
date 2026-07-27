@@ -1,5 +1,6 @@
 import { KeyValueStorageInterface } from "aws-amplify/utils";
 import * as SecureStore from "expo-secure-store";
+import { ENV } from "../../constants";
 
 export class ExpoSecureStoreAdapter implements KeyValueStorageInterface {
   async getItem(key: string): Promise<string | null> {
@@ -14,10 +15,7 @@ export class ExpoSecureStoreAdapter implements KeyValueStorageInterface {
     try {
       await SecureStore.setItemAsync(key, value);
     } catch (error) {
-      console.error(
-        `[ExpoSecureStoreAdapter] Error saving item key "${key}":`,
-        error,
-      );
+      console.error(`[ExpoSecureStoreAdapter] Error saving item key "${key}":`, error);
     }
   }
 
@@ -25,15 +23,17 @@ export class ExpoSecureStoreAdapter implements KeyValueStorageInterface {
     try {
       await SecureStore.deleteItemAsync(key);
     } catch (error) {
-      console.error(
-        `[ExpoSecureStoreAdapter] Error removing item key "${key}":`,
-        error,
-      );
+      console.error(`[ExpoSecureStoreAdapter] Error removing item key "${key}":`, error);
     }
   }
 
   async clear(): Promise<void> {
-    // Individual items cleared on logout
+    try {
+      await SecureStore.deleteItemAsync("refresh_token");
+      await SecureStore.deleteItemAsync(
+        `CognitoIdentityServiceProvider.${ENV.COGNITO_CLIENT_ID}.LastAuthUser`,
+      );
+    } catch {}
   }
 }
 

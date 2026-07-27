@@ -7,8 +7,5 @@ export interface UserProfile extends User {
 
 export interface IUserRepository {
   getUserProfile(userId: string): Promise<UserProfile | null>;
-  updateUserProfile(
-    userId: string,
-    updates: Partial<UserProfile>,
-  ): Promise<UserProfile>;
+  updateUserProfile(userId: string, updates: Partial<UserProfile>): Promise<UserProfile>;
 }

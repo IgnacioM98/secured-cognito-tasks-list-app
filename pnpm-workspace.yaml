@@ -1,3 +1,7 @@
 packages:
   - "." # Main Expo App
   - "packages/*" # Monorepo libraries
+allowBuilds:
+  detox: true
+  dtrace-provider: true
+  unrs-resolver: set this to true or false

@@ -15,7 +15,7 @@ export const useCreateTaskViewModel = (navigation: CreateTaskNavigationProp) => 
   const [description, setDescription] = useState("");
 
   const user = useAuthStore((state) => state.user);
-  const { createTask, isLoading } = useTaskStore();
+  const { createTask, fetchTasks, isLoading } = useTaskStore();
 
   const handleCreate = async () => {
     if (!title.trim()) {
@@ -24,7 +24,9 @@ export const useCreateTaskViewModel = (navigation: CreateTaskNavigationProp) => 
     }
 
     try {
-      await createTask(title.trim(), description.trim(), user?.userId || "demo-user-id");
+      const userId = user?.userId || "demo-user-id";
+      await createTask(title.trim(), description.trim(), userId);
+      await fetchTasks(userId);
       navigation.goBack();
     } catch (err: any) {
       Alert.alert("Error", err?.message || "No se pudo crear la tarea.");

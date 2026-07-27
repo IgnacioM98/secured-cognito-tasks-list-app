@@ -20,8 +20,20 @@ export interface ApiErrorResponse {
 
 export interface IHttpClient {
   get<T = any>(url: string, config?: HttpRequestConfig): Promise<ApiResponse<T>>;
-  post<T = any>(url: string, data?: any, config?: HttpRequestConfig): Promise<ApiResponse<T>>;
-  put<T = any>(url: string, data?: any, config?: HttpRequestConfig): Promise<ApiResponse<T>>;
-  patch<T = any>(url: string, data?: any, config?: HttpRequestConfig): Promise<ApiResponse<T>>;
+  post<T = any>(
+    url: string,
+    data?: any,
+    config?: HttpRequestConfig,
+  ): Promise<ApiResponse<T>>;
+  put<T = any>(
+    url: string,
+    data?: any,
+    config?: HttpRequestConfig,
+  ): Promise<ApiResponse<T>>;
+  patch<T = any>(
+    url: string,
+    data?: any,
+    config?: HttpRequestConfig,
+  ): Promise<ApiResponse<T>>;
   delete<T = any>(url: string, config?: HttpRequestConfig): Promise<ApiResponse<T>>;
 }

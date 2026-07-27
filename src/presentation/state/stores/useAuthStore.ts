@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { Hub } from "aws-amplify/utils";
 import { User } from "../../../domain/entities/User";
 import {
   SignInResult,
@@ -19,6 +20,7 @@ import {
   GetCurrentUserUseCase,
   GetTokensUseCase,
   RefreshTokenUseCase,
+  SignInWithSocialUseCase,
 } from "../../../domain/usecases/auth";
 
 const authRepo = new AmplifyAuthRepository();
@@ -34,6 +36,7 @@ const signOutUseCase = new SignOutUseCase(authRepo);
 const getCurrentUserUseCase = new GetCurrentUserUseCase(authRepo);
 const getTokensUseCase = new GetTokensUseCase(authRepo);
 const refreshTokenUseCase = new RefreshTokenUseCase(authRepo);
+const signInWithSocialUseCase = new SignInWithSocialUseCase(authRepo);
 
 export interface AuthState {
   user: User | null;
@@ -44,6 +47,7 @@ export interface AuthState {
   // Actions
   checkUserSession: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<SignInResult>;
+  signInWithSocial: (provider: "Google" | "Apple") => Promise<void>;
   confirmSignIn: (code: string) => Promise<SignInResult>;
   signUp: (email: string, password: string) => Promise<SignUpResult>;
   confirmSignUp: (email: string, code: string) => Promise<SignUpResult>;
@@ -69,6 +73,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   checkUserSession: async () => {
     try {
       set({ isLoading: true, error: null });
+      const initialTokens = await getTokensUseCase.execute();
+      if (!initialTokens?.accessToken && !initialTokens?.refreshToken) {
+        set({
+          user: null,
+          isAuthenticated: false,
+          isLoading: false,
+        });
+        return;
+      }
       await refreshTokenUseCase.execute(true);
       const currentUser = await getCurrentUserUseCase.execute();
       set({
@@ -114,6 +127,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  signInWithSocial: async (provider: "Google" | "Apple") => {
+    try {
+      set({ isLoading: true, error: null });
+      await signInWithSocialUseCase.execute(provider);
+      // Reset loading if WebBrowser opens or fails without deep link
+      setTimeout(() => {
+        if (!get().isAuthenticated) {
+          set({ isLoading: false });
+        }
+      }, 5000);
+    } catch (err: any) {
+      set({
+        isLoading: false,
+        error: err?.message || `Failed to sign in with ${provider}`,
+      });
+      throw err;
+    }
+  },
+
   signUp: async (email: string, password: string) => {
     try {
       set({ error: null });
@@ -154,11 +186,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  confirmResetPassword: async (
-    email: string,
-    code: string,
-    newPassword: string,
-  ) => {
+  confirmResetPassword: async (email: string, code: string, newPassword: string) => {
     try {
       set({ error: null });
       await confirmResetPasswordUseCase.execute(email, code, newPassword);
@@ -188,3 +216,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 }));
+
+Hub.listen("auth", ({ payload }) => {
+  switch (payload.event) {
+    case "signedIn":
+      useAuthStore.getState().checkUserSession();
+      break;
+    case "signedOut":
+      useAuthStore.setState({
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+        error: null,
+      });
+      break;
+    case "signInWithRedirect_failure":
+      useAuthStore.setState({
+        isLoading: false,
+        error: "Autenticación social cancelada o fallida",
+      });
+      break;
+  }
+});

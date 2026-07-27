@@ -1,9 +1,10 @@
-import { View, StyleSheet, SafeAreaView } from "react-native";
+import { View, StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../navigation/types";
 import { ScreenNames } from "../types";
 import { useCreateTaskViewModel } from "../../viewmodels/tasks/useCreateTaskViewModel";
-import { Button, Input, Card, Typography } from "@mytest/ui";
+import { Button, Input, Card, Typography, Header, colors } from "@mytest/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, ScreenNames.CreateTask>;
 
@@ -20,26 +21,33 @@ export const CreateTaskScreen = ({ navigation }: Props) => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <Header title="Nueva Tarea" onBack={handleCancel} />
       <View style={styles.container}>
         <Card style={styles.card}>
           <Typography variant="h2" style={styles.heading}>
             Nueva Tarea
           </Typography>
-          <Typography variant="body" color="#64748B" style={styles.subheading}>
-            Ingresa los datos para registrar una nueva tarea en tu lista.
+          <Typography
+            variant="body"
+            color={colors.textSecondary}
+            style={styles.subheading}
+          >
+            Ingresa la información de la nueva tarea que deseas crear.
           </Typography>
 
           <Input
+            testID="task-title-input"
             label="Título *"
-            placeholder="Ej: Revisar integración con Cognito"
+            placeholder="Ej: Comprar pan"
             value={title}
             onChangeText={setTitle}
           />
 
           <View style={{ marginTop: 12 }}>
             <Input
+              testID="task-desc-input"
               label="Descripción (Opcional)"
-              placeholder="Detalles adicionales de la tarea..."
+              placeholder="Panadería, supermercado, etc"
               value={description}
               onChangeText={setDescription}
               multiline
@@ -55,6 +63,7 @@ export const CreateTaskScreen = ({ navigation }: Props) => {
               style={{ flex: 1, marginRight: 8 }}
             />
             <Button
+              testID="save-task-button"
               title="Guardar Tarea"
               onPress={handleCreate}
               loading={isLoading}
@@ -70,7 +79,7 @@ export const CreateTaskScreen = ({ navigation }: Props) => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.background,
   },
   container: {
     flex: 1,

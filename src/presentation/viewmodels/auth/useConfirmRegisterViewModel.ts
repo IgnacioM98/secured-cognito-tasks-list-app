@@ -6,7 +6,7 @@ import { ScreenNames } from "../../screens/types";
 
 export const useConfirmRegisterViewModel = (
   navigation: ConfirmRegisterScreenProps["navigation"],
-  initialEmail: string
+  initialEmail: string,
 ) => {
   const { confirmSignUp, resendSignUpCode, isLoading } = useAuthStore();
   const [email] = useState(initialEmail);
@@ -29,13 +29,13 @@ export const useConfirmRegisterViewModel = (
               text: "OK",
               onPress: () => navigation.navigate(ScreenNames.Login),
             },
-          ]
+          ],
         );
       }
     } catch (error: any) {
       Alert.alert(
         "Error de Confirmación",
-        error.message || "El código ingresado es incorrecto o ha expirado"
+        error.message || "El código ingresado es incorrecto o ha expirado",
       );
     }
   };

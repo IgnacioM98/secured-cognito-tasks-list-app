@@ -4,9 +4,7 @@ import { useAuthStore } from "../../state/stores/useAuthStore";
 import { RegisterScreenProps } from "../../navigation/types";
 import { ScreenNames } from "../../screens/types";
 
-export const useRegisterViewModel = (
-  navigation: RegisterScreenProps["navigation"]
-) => {
+export const useRegisterViewModel = (navigation: RegisterScreenProps["navigation"]) => {
   const { signUp, isLoading } = useAuthStore();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,7 +27,7 @@ export const useRegisterViewModel = (
       if (result.nextStep === "CONFIRM_SIGN_UP") {
         Alert.alert(
           "Código enviado",
-          "Te hemos enviado un código de verificación a tu correo."
+          "Te hemos enviado un código de verificación a tu correo.",
         );
         navigation.navigate(ScreenNames.ConfirmRegister, { email: email.trim() });
       } else if (result.isSignUpComplete) {
@@ -39,7 +37,7 @@ export const useRegisterViewModel = (
     } catch (error: any) {
       Alert.alert(
         "Error en el registro",
-        error.message || "Ocurrió un error al registrarse"
+        error.message || "Ocurrió un error al registrarse",
       );
     }
   };

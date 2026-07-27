@@ -10,3 +10,4 @@ export * from "./GetCurrentUserUseCase";
 export * from "./GetTokensUseCase";
 export * from "./SaveRefreshTokenUseCase";
 export * from "./RefreshTokenUseCase";
+export * from "./SignInWithSocialUseCase";

@@ -22,9 +22,15 @@ export function parseJwtPayload(token: string): JwtPayload | null {
       base64 += "=";
     }
 
-    // React Native polyfill / standard atob
+    const binaryStr =
+      typeof atob === "function"
+        ? atob(base64)
+        : typeof Buffer !== "undefined"
+          ? Buffer.from(base64, "base64").toString("binary")
+          : "";
+
     const jsonPayload = decodeURIComponent(
-      atob(base64)
+      binaryStr
         .split("")
         .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
         .join(""),
@@ -48,16 +54,28 @@ export function verifyJwtScope(
   requiredScopes: string[],
 ): { authorized: boolean; statusCode: number; message: string } {
   if (!token) {
-    return { authorized: false, statusCode: 401, message: "Token no proporcionado (401 Unauthorized)" };
+    return {
+      authorized: false,
+      statusCode: 401,
+      message: "Token no proporcionado (401 Unauthorized)",
+    };
   }
 
   if (isJwtExpired(token)) {
-    return { authorized: false, statusCode: 401, message: "Token expirado (401 Unauthorized)" };
+    return {
+      authorized: false,
+      statusCode: 401,
+      message: "Token expirado (401 Unauthorized)",
+    };
   }
 
   const payload = parseJwtPayload(token);
   if (!payload) {
-    return { authorized: false, statusCode: 401, message: "Token JWT inválido (401 Unauthorized)" };
+    return {
+      authorized: false,
+      statusCode: 401,
+      message: "Token JWT inválido (401 Unauthorized)",
+    };
   }
 
   const tokenScopes = payload.scope ? payload.scope.split(" ") : [];

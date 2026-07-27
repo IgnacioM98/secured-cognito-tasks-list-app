@@ -1,17 +1,15 @@
-import {
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
-} from "react-native";
-import { FlashList } from "@shopify/flash-list";
+import React, { useCallback } from "react";
+import { View, StyleSheet, TouchableOpacity, StatusBar, FlatList } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../navigation/types";
 import { ScreenNames } from "../types";
 import { useTaskListViewModel } from "../../viewmodels/tasks/useTaskListViewModel";
 import { Task } from "../../../domain/entities/Task";
-import { Button, Card, Typography, Spinner } from "@mytest/ui";
+import { Ionicons } from "@expo/vector-icons";
+import { Button, Card, Typography, Spinner, Header, colors } from "@mytest/ui";
+
+import { TaskItem } from "../../components/TaskItem";
 
 type Props = NativeStackScreenProps<RootStackParamList, ScreenNames.TaskList>;
 
@@ -20,117 +18,75 @@ export const TaskListScreen = ({ navigation }: Props) => {
     user,
     tasks,
     isLoading,
+    isRefreshing,
     error,
     handleRefresh,
     toggleTaskCompleted,
     deleteTask,
     signOut,
-    handleNavigateToProfile,
     handleNavigateToCreateTask,
   } = useTaskListViewModel(navigation);
 
-  const renderTaskItem = ({ item }: { item: Task }) => (
-    <Card style={styles.taskCard}>
-      <View style={styles.taskContent}>
-        <TouchableOpacity
-          style={[styles.checkbox, item.completed && styles.checkboxCompleted]}
-          onPress={() => toggleTaskCompleted(item.id)}
-          activeOpacity={0.7}
-        >
-          {item.completed && (
-            <Typography variant="caption" style={styles.checkmarkText}>
-              ✓
-            </Typography>
-          )}
-        </TouchableOpacity>
-
-        <View style={styles.taskDetails}>
-          <Typography
-            variant="body"
-            style={item.completed ? styles.titleCompleted : styles.titleActive}
-          >
-            {item.title}
-          </Typography>
-
-          {!!item.description && (
-            <Typography variant="caption" color="#64748B" style={styles.taskDescription}>
-              {item.description}
-            </Typography>
-          )}
-        </View>
-
-        <TouchableOpacity
-          onPress={() => deleteTask(item.id)}
-          style={styles.deleteButton}
-          activeOpacity={0.7}
-        >
-          <Typography variant="caption" style={styles.deleteText}>
-            🗑️
-          </Typography>
-        </TouchableOpacity>
-      </View>
-    </Card>
+  const renderTaskItem = useCallback(
+    ({ item }: { item: Task }) => (
+      <TaskItem
+        task={item}
+        onToggleComplete={toggleTaskCompleted}
+        onDelete={deleteTask}
+      />
+    ),
+    [toggleTaskCompleted, deleteTask],
   );
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
-        {/* Header Bar */}
-        <View style={styles.header}>
-          <View>
-            <Typography variant="h2">Mis Tareas</Typography>
-            <Typography variant="caption" color="#64748B">
-              {user?.email || "Usuario autenticado"}
-            </Typography>
-          </View>
-          <View style={styles.headerActions}>
+        <Header
+          title="Mis Tareas"
+          subtitle={user?.email || undefined}
+          rightElement={
             <Button
-              title="Perfil"
-              variant="outline"
-              onPress={handleNavigateToProfile}
-            />
-            <Button
-              title="Salir"
-              variant="secondary"
+              variant="ghost"
+              size="small"
               onPress={signOut}
-              style={{ marginLeft: 8 }}
+              icon={<Ionicons name="log-out-outline" size={22} color={colors.danger} />}
             />
-          </View>
-        </View>
+          }
+        />
 
-        {/* Permission / AuthZ Error Alert Banner */}
         {!!error && (
           <Card style={styles.errorCard}>
-            <Typography variant="body" color="#DC2626">
+            <Typography variant="body" color={colors.danger}>
               ⚠️ {error}
             </Typography>
           </Card>
         )}
 
-        {/* Content Section with FlashList */}
         {isLoading && tasks.length === 0 ? (
           <View style={styles.loadingContainer}>
             <Spinner size="large" />
             <Typography variant="body" style={{ marginTop: 12 }}>
-              Cargando tareas con FlashList...
+              Cargando tareas...
             </Typography>
           </View>
         ) : (
           <View style={styles.listContainer}>
-            <FlashList
+            <FlatList
               data={tasks}
               renderItem={renderTaskItem}
               keyExtractor={(item) => item.id}
+              extraData={tasks}
               onRefresh={handleRefresh}
-              refreshing={isLoading}
+              refreshing={isRefreshing}
+              showsVerticalScrollIndicator={false}
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
                   <Typography variant="subtitle" style={{ marginBottom: 8 }}>
                     No tienes tareas pendientes
                   </Typography>
-                  <Typography variant="body" color="#64748B" align="center">
-                    Toca el botón "+ Nueva Tarea" para crear tu primera tarea.
+                  <Typography variant="body" color={colors.textSecondary} align="center">
+                    Toca el botón "+" para crear tu tarea.
                   </Typography>
                 </View>
               }
@@ -138,8 +94,8 @@ export const TaskListScreen = ({ navigation }: Props) => {
           </View>
         )}
 
-        {/* Floating Action Button */}
         <TouchableOpacity
+          testID="create-task-fab"
           style={styles.fab}
           onPress={handleNavigateToCreateTask}
           activeOpacity={0.8}
@@ -156,7 +112,7 @@ export const TaskListScreen = ({ navigation }: Props) => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: colors.background,
   },
   container: {
     flex: 1,
@@ -168,7 +124,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
+    borderBottomColor: colors.border,
   },
   headerActions: {
     flexDirection: "row",
@@ -176,8 +132,8 @@ const styles = StyleSheet.create({
   },
   errorCard: {
     marginVertical: 12,
-    borderColor: "#EF4444",
-    backgroundColor: "#FEF2F2",
+    borderColor: colors.danger,
+    backgroundColor: colors.primaryLight,
   },
   loadingContainer: {
     flex: 1,
@@ -187,51 +143,6 @@ const styles = StyleSheet.create({
   listContainer: {
     flex: 1,
     paddingTop: 12,
-  },
-  taskCard: {
-    marginBottom: 12,
-  },
-  taskContent: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: "#94A3B8",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  checkboxCompleted: {
-    backgroundColor: "#10B981",
-    borderColor: "#10B981",
-  },
-  checkmarkText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
-  },
-  taskDetails: {
-    flex: 1,
-  },
-  titleActive: {
-    fontWeight: "600",
-    color: "#1E293B",
-  },
-  titleCompleted: {
-    textDecorationLine: "line-through",
-    color: "#94A3B8",
-  },
-  taskDescription: {
-    marginTop: 4,
-  },
-  deleteButton: {
-    padding: 8,
-  },
-  deleteText: {
-    fontSize: 18,
   },
   emptyContainer: {
     padding: 40,
@@ -245,7 +156,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: "#2563EB",
+    backgroundColor: colors.primary,
     justifyContent: "center",
     alignItems: "center",
     elevation: 6,
@@ -255,7 +166,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4.65,
   },
   fabText: {
-    color: "#FFFFFF",
+    color: colors.white,
     fontSize: 28,
     marginTop: -2,
   },

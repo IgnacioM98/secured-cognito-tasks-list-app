@@ -11,17 +11,23 @@ import {
 import { colors, borderRadii, spacing, typography } from "../theme";
 
 export interface ButtonProps extends TouchableOpacityProps {
-  title: string;
+  title?: string;
   variant?: "primary" | "secondary" | "outline" | "ghost";
+  size?: "small" | "medium";
   loading?: boolean;
+  icon?: React.ReactNode;
+  iconPosition?: "left" | "right";
   textStyle?: TextStyle;
 }
 
 export const Button: React.FC<ButtonProps> = ({
   title,
   variant = "primary",
+  size = "medium",
   loading = false,
   disabled = false,
+  icon,
+  iconPosition = "left",
   style,
   textStyle,
   ...props
@@ -54,10 +60,14 @@ export const Button: React.FC<ButtonProps> = ({
     }
   };
 
+  const isIconOnly = !!icon && !title;
+
   return (
     <TouchableOpacity
       style={[
         styles.baseContainer,
+        size === "small" && styles.smallContainer,
+        isIconOnly && (size === "small" ? styles.iconOnlySmall : styles.iconOnlyMedium),
         getContainerStyle(),
         (disabled || loading) && styles.disabled,
         style,
@@ -71,7 +81,23 @@ export const Button: React.FC<ButtonProps> = ({
           color={variant === "primary" ? colors.white : colors.primary}
         />
       ) : (
-        <Text style={[getTextStyle(), textStyle]}>{title}</Text>
+        <>
+          {iconPosition === "left" && icon}
+          {!!title && (
+            <Text
+              style={[
+                getTextStyle(),
+                size === "small" && styles.smallText,
+                !!icon && iconPosition === "left" && styles.textWithLeftIcon,
+                !!icon && iconPosition === "right" && styles.textWithRightIcon,
+                textStyle,
+              ]}
+            >
+              {title}
+            </Text>
+          )}
+          {iconPosition === "right" && icon}
+        </>
       )}
     </TouchableOpacity>
   );
@@ -85,6 +111,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
+  },
+  smallContainer: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm + 2,
+    borderRadius: borderRadii.sm,
+  },
+  iconOnlySmall: {
+    paddingHorizontal: spacing.xs + 2,
+    paddingVertical: spacing.xs,
+  },
+  iconOnlyMedium: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.sm,
+  },
+  smallText: {
+    fontSize: 14,
+    lineHeight: 18,
+  },
+  textWithLeftIcon: {
+    marginLeft: spacing.xs + 2,
+  },
+  textWithRightIcon: {
+    marginRight: spacing.xs + 2,
   },
   primaryContainer: {
     backgroundColor: colors.primary,

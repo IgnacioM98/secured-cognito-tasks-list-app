@@ -5,12 +5,7 @@ import {
   RefreshTokenUseCase,
   SignOutUseCase,
 } from "../../domain/usecases/auth";
-import {
-  ApiErrorResponse,
-  ApiResponse,
-  HttpRequestConfig,
-  IHttpClient,
-} from "./types";
+import { ApiErrorResponse, ApiResponse, HttpRequestConfig, IHttpClient } from "./types";
 import { CognitoAuthorizerMiddleware } from "./CognitoAuthorizerMiddleware";
 
 export interface AxiosHttpClientDependencies {
@@ -58,9 +53,7 @@ export class AxiosHttpClient implements IHttpClient {
   private setupInterceptors(): void {
     // Request Interceptor
     this.client.interceptors.request.use(
-      async (
-        config: InternalAxiosRequestConfig & { requiresAuth?: boolean },
-      ) => {
+      async (config: InternalAxiosRequestConfig & { requiresAuth?: boolean }) => {
         if (config.requiresAuth !== false) {
           const tokens = await this.dependencies.getTokensUseCase.execute();
           if (tokens?.accessToken) {
@@ -95,8 +88,7 @@ export class AxiosHttpClient implements IHttpClient {
 
           try {
             console.warn("[AxiosHttpClient] 401 encountered. Refreshing token");
-            const newTokens =
-              await this.dependencies.refreshTokenUseCase.execute(true);
+            const newTokens = await this.dependencies.refreshTokenUseCase.execute(true);
 
             if (newTokens?.accessToken) {
               const freshToken = newTokens.accessToken;
@@ -129,8 +121,7 @@ export class AxiosHttpClient implements IHttpClient {
   private normalizeError(error: any): ApiErrorResponse {
     if (axios.isAxiosError(error)) {
       return {
-        message:
-          error.response?.data?.message || error.message || "Request failed",
+        message: error.response?.data?.message || error.message || "Request failed",
         statusCode: error.response?.status || 500,
         error: error.response?.data?.error || error.code,
         details: error.response?.data,
@@ -151,36 +142,61 @@ export class AxiosHttpClient implements IHttpClient {
     };
   }
 
-  async get<T = any>(
-    url: string,
-    config?: HttpRequestConfig,
+  private async executeWithExponentialBackoff<T>(
+    fn: () => Promise<ApiResponse<T>>,
+    maxRetries: number = 3,
+    initialDelayMs: number = 500,
   ): Promise<ApiResponse<T>> {
-    if (url === "/tasks" || url.startsWith("/tasks")) {
-      const tokens = await this.dependencies.getTokensUseCase.execute();
-      const authHeader = tokens?.accessToken
-        ? `Bearer ${tokens.accessToken}`
-        : undefined;
-      const result =
-        CognitoAuthorizerMiddleware.handleTasksEndpoint(authHeader);
+    let attempt = 0;
+    while (true) {
+      try {
+        return await fn();
+      } catch (error: any) {
+        attempt++;
+        const status = error?.statusCode || error?.response?.status;
+        const is5xx = status && status >= 500 && status < 600;
 
-      if (result.status !== 200) {
-        throw {
-          message: result.message || "Request failed",
-          statusCode: result.status,
-          error: result.status === 403 ? "Forbidden" : "Unauthorized",
-        } as ApiErrorResponse;
+        if (is5xx && attempt <= maxRetries) {
+          const delay = initialDelayMs * Math.pow(2, attempt - 1);
+          console.warn(
+            `[AxiosHttpClient] Reintento exponencial ${attempt}/${maxRetries} por error 5xx (${status}). Esperando ${delay}ms...`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        } else {
+          throw error;
+        }
+      }
+    }
+  }
+
+  async get<T = any>(url: string, config?: HttpRequestConfig): Promise<ApiResponse<T>> {
+    return this.executeWithExponentialBackoff(async () => {
+      if (url === "/tasks" || url.startsWith("/tasks")) {
+        const tokens = await this.dependencies.getTokensUseCase.execute();
+        const authHeader = tokens?.accessToken
+          ? `Bearer ${tokens.accessToken}`
+          : undefined;
+        const result = CognitoAuthorizerMiddleware.handleTasksEndpoint(authHeader);
+
+        if (result.status !== 200) {
+          throw {
+            message: result.message || "Request failed",
+            statusCode: result.status,
+            error: result.status === 403 ? "Forbidden" : "Unauthorized",
+          } as ApiErrorResponse;
+        }
+
+        return {
+          data: result.data as T,
+          status: 200,
+          statusText: "OK",
+          headers: {},
+        };
       }
 
-      return {
-        data: result.data as T,
-        status: 200,
-        statusText: "OK",
-        headers: {},
-      };
-    }
-
-    const res = await this.client.get<T>(url, config);
-    return this.formatResponse<T>(res);
+      const res = await this.client.get<T>(url, config);
+      return this.formatResponse<T>(res);
+    });
   }
 
   async post<T = any>(
@@ -188,8 +204,10 @@ export class AxiosHttpClient implements IHttpClient {
     data?: any,
     config?: HttpRequestConfig,
   ): Promise<ApiResponse<T>> {
-    const res = await this.client.post<T>(url, data, config);
-    return this.formatResponse<T>(res);
+    return this.executeWithExponentialBackoff(async () => {
+      const res = await this.client.post<T>(url, data, config);
+      return this.formatResponse<T>(res);
+    });
   }
 
   async put<T = any>(
@@ -197,8 +215,10 @@ export class AxiosHttpClient implements IHttpClient {
     data?: any,
     config?: HttpRequestConfig,
   ): Promise<ApiResponse<T>> {
-    const res = await this.client.put<T>(url, data, config);
-    return this.formatResponse<T>(res);
+    return this.executeWithExponentialBackoff(async () => {
+      const res = await this.client.put<T>(url, data, config);
+      return this.formatResponse<T>(res);
+    });
   }
 
   async patch<T = any>(
@@ -206,15 +226,19 @@ export class AxiosHttpClient implements IHttpClient {
     data?: any,
     config?: HttpRequestConfig,
   ): Promise<ApiResponse<T>> {
-    const res = await this.client.patch<T>(url, data, config);
-    return this.formatResponse<T>(res);
+    return this.executeWithExponentialBackoff(async () => {
+      const res = await this.client.patch<T>(url, data, config);
+      return this.formatResponse<T>(res);
+    });
   }
 
   async delete<T = any>(
     url: string,
     config?: HttpRequestConfig,
   ): Promise<ApiResponse<T>> {
-    const res = await this.client.delete<T>(url, config);
-    return this.formatResponse<T>(res);
+    return this.executeWithExponentialBackoff(async () => {
+      const res = await this.client.delete<T>(url, config);
+      return this.formatResponse<T>(res);
+    });
   }
 }

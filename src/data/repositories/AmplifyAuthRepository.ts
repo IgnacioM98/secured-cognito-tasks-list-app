@@ -9,8 +9,12 @@ import {
   signOut as amplifySignOut,
   getCurrentUser as amplifyGetCurrentUser,
   fetchAuthSession as amplifyFetchAuthSession,
+  signInWithRedirect as amplifySignInWithRedirect,
 } from "aws-amplify/auth";
+import { cognitoUserPoolsTokenProvider } from "aws-amplify/auth/cognito";
 import * as SecureStore from "expo-secure-store";
+import { expoSecureStoreAdapter } from "../datasources/ExpoSecureStoreAdapter";
+import { ENV } from "../../constants";
 import { User } from "../../domain/entities/User";
 import { toDomainUser } from "../models/UserModel";
 import {
@@ -21,6 +25,8 @@ import {
   AuthTokens,
   AuthNextStep,
 } from "../../domain/repositories/IAuthRepository";
+
+import { LoggerService } from "../observability/LoggerService";
 
 export class AmplifyAuthRepository implements IAuthRepository {
   private mapSignInStep(step: string): AuthNextStep {
@@ -41,17 +47,23 @@ export class AmplifyAuthRepository implements IAuthRepository {
   }
 
   async signIn(email: string, password: string): Promise<SignInResult> {
-    const output = await amplifySignIn({
-      username: email,
-      password: password,
-    });
+    try {
+      const output = await amplifySignIn({
+        username: email,
+        password: password,
+      });
 
-    const nextStep = this.mapSignInStep(output.nextStep.signInStep);
-    return {
-      isSignedIn: output.isSignedIn,
-      nextStep,
-      rawNextStep: output.nextStep.signInStep,
-    };
+      const nextStep = this.mapSignInStep(output.nextStep.signInStep);
+      LoggerService.logAuthEvent("LOGIN_SUCCESS", email, { nextStep });
+      return {
+        isSignedIn: output.isSignedIn,
+        nextStep,
+        rawNextStep: output.nextStep.signInStep,
+      };
+    } catch (error: any) {
+      LoggerService.logAuthEvent("LOGIN_FAILURE", email, { error: error?.message });
+      throw error;
+    }
   }
 
   async confirmSignIn(code: string): Promise<SignInResult> {
@@ -85,6 +97,7 @@ export class AmplifyAuthRepository implements IAuthRepository {
         ? "CONFIRM_SIGN_UP"
         : "UNKNOWN";
 
+    LoggerService.logAuthEvent("REGISTER_INITIATED", email, { nextStep });
     return {
       isSignUpComplete: isComplete,
       nextStep,
@@ -97,6 +110,9 @@ export class AmplifyAuthRepository implements IAuthRepository {
       confirmationCode: code,
     });
 
+    LoggerService.logAuthEvent("REGISTER_CONFIRMED", email, {
+      isSignUpComplete: output.isSignUpComplete,
+    });
     return {
       isSignUpComplete: output.isSignUpComplete,
       nextStep: output.isSignUpComplete ? "DONE" : "CONFIRM_SIGN_UP",
@@ -144,21 +160,55 @@ export class AmplifyAuthRepository implements IAuthRepository {
   }
 
   async signOut(): Promise<void> {
-    await amplifySignOut();
     try {
-      await SecureStore.deleteItemAsync("refresh_token");
+      // Purge Amplify's internal token provider session
+      await amplifySignOut({ global: false }).catch(() => {});
     } catch {
-      // ignore if token was not present
+      // ignore web browser popup if any
+    }
+
+    try {
+      const lastUser = await SecureStore.getItemAsync(
+        `CognitoIdentityServiceProvider.${ENV.COGNITO_CLIENT_ID}.LastAuthUser`,
+      );
+      if (lastUser) {
+        await SecureStore.deleteItemAsync(
+          `CognitoIdentityServiceProvider.${ENV.COGNITO_CLIENT_ID}.${lastUser}.idToken`,
+        ).catch(() => {});
+        await SecureStore.deleteItemAsync(
+          `CognitoIdentityServiceProvider.${ENV.COGNITO_CLIENT_ID}.${lastUser}.accessToken`,
+        ).catch(() => {});
+        await SecureStore.deleteItemAsync(
+          `CognitoIdentityServiceProvider.${ENV.COGNITO_CLIENT_ID}.${lastUser}.refreshToken`,
+        ).catch(() => {});
+        await SecureStore.deleteItemAsync(
+          `CognitoIdentityServiceProvider.${ENV.COGNITO_CLIENT_ID}.${lastUser}.userData`,
+        ).catch(() => {});
+        await SecureStore.deleteItemAsync(
+          `CognitoIdentityServiceProvider.${ENV.COGNITO_CLIENT_ID}.${lastUser}.clockDrift`,
+        ).catch(() => {});
+        await SecureStore.deleteItemAsync(
+          `CognitoIdentityServiceProvider.${ENV.COGNITO_CLIENT_ID}.LastAuthUser`,
+        ).catch(() => {});
+      }
+      await SecureStore.deleteItemAsync("refresh_token").catch(() => {});
+      LoggerService.logAuthEvent("LOGOUT");
+    } catch {
+      // ignore
     }
   }
 
   async getCurrentUser(): Promise<User | null> {
     try {
+      const session = await amplifyFetchAuthSession();
+      if (!session.tokens?.accessToken) {
+        return null;
+      }
       const user = await amplifyGetCurrentUser();
       return toDomainUser({
-        user_id: user.userId,
-        email_address: user.signInDetails?.loginId || user.username,
-        username_handle: user.username,
+        userId: user.userId,
+        emailAddress: user.signInDetails?.loginId || user.username,
+        usernameHandle: user.username,
       });
     } catch {
       return null;
@@ -193,6 +243,7 @@ export class AmplifyAuthRepository implements IAuthRepository {
         return null;
       }
 
+      LoggerService.logAuthEvent("TOKEN_REFRESH");
       return {
         accessToken: session.tokens.accessToken.toString(),
         idToken: session.tokens.idToken?.toString(),
@@ -203,5 +254,11 @@ export class AmplifyAuthRepository implements IAuthRepository {
       return null;
     }
   }
-}
 
+  async signInWithSocialProvider(provider: "Google" | "Apple"): Promise<void> {
+    LoggerService.logAuthEvent("LOGIN_SUCCESS", "OIDC_User", { provider });
+    await amplifySignInWithRedirect({
+      provider,
+    });
+  }
+}

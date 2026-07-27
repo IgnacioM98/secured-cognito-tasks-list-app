@@ -6,7 +6,7 @@ import { ScreenNames } from "../../screens/types";
 
 export const useForgotPasswordViewModel = (
   navigation: ForgotPasswordScreenProps["navigation"],
-  initialEmail: string = ""
+  initialEmail: string = "",
 ) => {
   const { resetPassword, confirmResetPassword, isLoading } = useAuthStore();
   const [email, setEmail] = useState(initialEmail);
@@ -25,14 +25,14 @@ export const useForgotPasswordViewModel = (
       if (result.nextStep === "CONFIRM_RESET_PASSWORD") {
         Alert.alert(
           "Código Enviado",
-          "Te enviamos un código de verificación para restablecer tu contraseña."
+          "Te enviamos un código de verificación para restablecer tu contraseña.",
         );
         setStep("CONFIRM");
       }
     } catch (error: any) {
       Alert.alert(
         "Error",
-        error.message || "No se pudo procesar la solicitud de restablecimiento"
+        error.message || "No se pudo procesar la solicitud de restablecimiento",
       );
     }
   };
@@ -53,12 +53,12 @@ export const useForgotPasswordViewModel = (
             text: "Ir a Login",
             onPress: () => navigation.navigate(ScreenNames.Login),
           },
-        ]
+        ],
       );
     } catch (error: any) {
       Alert.alert(
         "Error",
-        error.message || "No se pudo actualizar la contraseña. Revisa el código."
+        error.message || "No se pudo actualizar la contraseña. Revisa el código.",
       );
     }
   };

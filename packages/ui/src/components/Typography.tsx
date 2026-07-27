@@ -1,5 +1,10 @@
 import React from "react";
-import { Text as RNText, TextProps as RNTextProps, StyleSheet, TextStyle } from "react-native";
+import {
+  Text as RNText,
+  TextProps as RNTextProps,
+  StyleSheet,
+  TextStyle,
+} from "react-native";
 import { colors, typography } from "../theme";
 
 export interface TypographyProps extends RNTextProps {
@@ -38,12 +43,7 @@ export const Typography: React.FC<TypographyProps> = ({
 
   return (
     <RNText
-      style={[
-        getVariantStyle(),
-        { color, textAlign: align },
-        bold && styles.bold,
-        style,
-      ]}
+      style={[getVariantStyle(), { color, textAlign: align }, bold && styles.bold, style]}
       {...props}
     >
       {children}

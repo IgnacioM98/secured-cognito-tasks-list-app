@@ -47,14 +47,16 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     }
   },
 
-  createTask: async (title: string, description?: string, userId: string = "demo-user-id") => {
+  createTask: async (
+    title: string,
+    description?: string,
+    userId: string = "demo-user-id",
+  ) => {
     try {
       set({ isLoading: true, error: null });
       const newTask = await createTaskUseCase.execute({ title, description, userId });
-      set((state) => ({
-        tasks: [newTask, ...state.tasks],
-        isLoading: false,
-      }));
+      const freshTasks = await getTasksUseCase.execute(userId);
+      set({ tasks: [...freshTasks], isLoading: false });
       return newTask;
     } catch (err: any) {
       set({ isLoading: false, error: err?.message || "Failed to create task" });
