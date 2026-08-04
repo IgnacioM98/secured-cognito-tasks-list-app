@@ -115,10 +115,8 @@ Para que los permisos de lectura (`tasks/read`) y escritura (`tasks/write`) se a
 
 ```javascript
 export const handler = async (event) => {
-  // Extraer grupos del usuario
-  const userGroups = event.request.groupConfiguration.groupsToOverride || [];
+  const userGroups = event.request.groupConfiguration?.groupsToOverride || [];
 
-  // Scopes por defecto para todos los usuarios autenticados
   const scopes = [
     "openid",
     "email",
@@ -127,15 +125,16 @@ export const handler = async (event) => {
     "tasks/read",
   ];
 
-  // Si pertenece a AdminGroup, agregar permiso de escritura
   if (userGroups.includes("AdminGroup")) {
     scopes.push("tasks/write");
   }
 
-  // Inyectar sobreescritura de scopes en el Access Token
+  // Estructura oficial V2 de AWS Cognito para modificar el Access Token
   event.response = {
     claimsAndScopeOverrideDetails: {
-      scopeClaimOverride: scopes,
+      accessTokenGeneration: {
+        scopesToAdd: scopes,
+      },
     },
   };
 
