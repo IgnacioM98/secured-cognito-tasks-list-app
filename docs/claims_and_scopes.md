@@ -63,3 +63,52 @@ En la capa de red (`CognitoAuthorizerMiddleware`), cada petición enviada al end
      }
      ```
 2. La interfaz de usuario (**`CreateTaskScreen`** / **`TaskListScreen`**) captura el error 403 y muestra un mensaje visible y amigable al usuario explicando que su rol/grupo no posee los permisos de escritura requeridos.
+
+---
+
+## 4. Guía de Implementación: AWS Pre Token Generation Lambda Trigger (Enfoque A)
+
+Para inyectar dinámicamente los scopes `tasks/read` y `tasks/write` en el claim `scope` del Access Token de Cognito basándose en los grupos del usuario (`AdminGroup` vs `UserGroup`), se utiliza una función AWS Lambda asociada al evento **Pre Token Generation**:
+
+### Código de la Función Lambda (`index.mjs` - Node.js 18.x/20.x)
+
+```javascript
+export const handler = async (event) => {
+  // Extraer grupos asociados al usuario desde el evento de Cognito
+  const userGroups = event.request.groupConfiguration.groupsToOverride || [];
+
+  // Scopes base asignados a cualquier usuario autenticado
+  const scopes = [
+    "openid",
+    "email",
+    "profile",
+    "aws.cognito.signin.user.admin",
+    "tasks/read",
+  ];
+
+  // Si pertenece al grupo AdminGroup, inyectar scope de escritura tasks/write
+  if (userGroups.includes("AdminGroup")) {
+    scopes.push("tasks/write");
+  }
+
+  // Inyectar sobreescritura de scopes en el Access Token de Cognito
+  event.response = {
+    claimsAndScopeOverrideDetails: {
+      scopeClaimOverride: scopes,
+    },
+  };
+
+  return event;
+};
+```
+
+### Configuración en la Consola de AWS Cognito
+
+1. Ve a la **[Consola de AWS Cognito](https://console.aws.amazon.com/cognito/v2/home)** y selecciona tu User Pool.
+2. Ve a la pestaña **User pool properties** y desplázate hasta la sección **Lambda triggers**.
+3. Haz clic en **Add Lambda trigger**:
+   - **Trigger type**: `Pre token generation trigger`.
+   - **Pre token generation version**: `V2_0` (requerido para sobreescritura de scopes).
+   - **Lambda function**: Selecciona tu función Lambda creada (`CognitoPreTokenGenerationHandler`).
+4. Guarda los cambios.
+5. En la sección **User management ➔ Groups**, crea el grupo **`AdminGroup`** y asigna a los usuarios administradores.

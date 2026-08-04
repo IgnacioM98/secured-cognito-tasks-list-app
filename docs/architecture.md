@@ -57,8 +57,8 @@ La aplicación está construida siguiendo los principios de **Clean Architecture
 - **Datasources (`src/data/datasources/`)**:
   - `ExpoSecureStoreAdapter`: Adaptador de almacenamiento que conecta la persistencia de tokens de Amplify directamente con `expo-secure-store` (iOS Keychain / Android Keystore).
 - **Network & Middleware (`src/data/network/`)**:
-  - `AxiosHttpClient`: Cliente HTTP configurado con interceptores para enviar `Authorization: Bearer <token>` y reintentos exponenciales (Backoff) ante errores 5xx.
-  - `CognitoAuthorizerMiddleware`: Middleware que simula la validación de tokens JWT y scopes (`tasks:read`, `tasks:write`) de AWS API Gateway Cognito Authorizer, retornando `401 Unauthorized` o `403 Forbidden`.
+  - `AxiosHttpClient`: Cliente HTTP configurado con interceptores para enviar `Authorization: Bearer <token>` y reintentos exponenciales (Backoff). Soporta un modelo híbrido: si `ENV.USE_MOCK_BACKEND` es true, redirige el tráfico a la lógica local simulada; si es false, enruta las peticiones reales a AWS API Gateway.
+  - `CognitoAuthorizerMiddleware`: Middleware que simula localmente la validación de tokens JWT y scopes (`tasks:read`, `tasks:write`) comportándose idénticamente a un API Gateway Cognito Authorizer. Retorna `401 Unauthorized` o `403 Forbidden`.
 - **Observability (`src/data/observability/`)**:
   - `LoggerService`: Servicio de logs para registrar eventos de auth (login, refresh, logout, verificaciones de scope) con **redacción automática de PII** (Información Personal Identificable).
 

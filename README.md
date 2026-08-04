@@ -96,14 +96,94 @@ Para obtener los valores configurados en tu archivo `.env`, sigue los siguientes
 
 ---
 
+### Paso 5: Configurar Grupos de Cognito y Lambda Trigger para Permisos y Scopes (AuthZ)
+
+Para que los permisos de lectura (`tasks/read`) y escritura (`tasks/write`) se asignen automáticamente según los grupos del usuario:
+
+#### 1. Crear el Grupo `AdminGroup` en Cognito:
+
+1. Dentro de tu User Pool, ve a **User management** ➔ **Groups**.
+2. Haz clic en **Create group**.
+3. Nombre del grupo: `AdminGroup`.
+4. Asigna los usuarios administradores a este grupo. (Los usuarios normales que no estén en `AdminGroup` tendrán permisos de solo lectura `tasks/read`).
+
+#### 2. Crear la Función AWS Lambda (`preTokenGeneration`):
+
+1. Ingresa a la **[Consola de AWS Lambda](https://console.aws.amazon.com/lambda/)** y haz clic en **Create function**.
+2. Nombre de la función: `preTokenGeneration` (Runtime: **Node.js 18.x** o **2X.x**).
+3. En el editor de código (`index.mjs`), pega el siguiente código:
+
+```javascript
+export const handler = async (event) => {
+  // Extraer grupos del usuario
+  const userGroups = event.request.groupConfiguration.groupsToOverride || [];
+
+  // Scopes por defecto para todos los usuarios autenticados
+  const scopes = [
+    "openid",
+    "email",
+    "profile",
+    "aws.cognito.signin.user.admin",
+    "tasks/read",
+  ];
+
+  // Si pertenece a AdminGroup, agregar permiso de escritura
+  if (userGroups.includes("AdminGroup")) {
+    scopes.push("tasks/write");
+  }
+
+  // Inyectar sobreescritura de scopes en el Access Token
+  event.response = {
+    claimsAndScopeOverrideDetails: {
+      scopeClaimOverride: scopes,
+    },
+  };
+
+  return event;
+};
+```
+
+4. Haz clic en el botón **Deploy** para publicar los cambios en Lambda.
+
+#### 3. Vincular el Lambda Trigger a Cognito:
+
+1. Regresa a la **Consola de AWS Cognito** ➔ Tu User Pool ➔ pestaña **User pool properties**.
+2. Desplázate hasta **Lambda triggers** y haz clic en **Add Lambda trigger**:
+   - **Trigger type**: Selecciona **Authentication**.
+   - **Sub-trigger**: Selecciona **Pre token generation trigger**.
+   - **Trigger event version**: Selecciona **Basic features + access token customization for user and machine identities** (Versión 2.0).
+   - **Assign Lambda function**: Selecciona `preTokenGeneration`.
+3. Haz clic en **Add Lambda trigger**.
+
+### Paso 6: Configurar el Backend de Tareas (API Gateway, Lambda y DynamoDB)
+
+Si deseas utilizar un backend real en AWS en lugar de la lógica simulada (Mock):
+
+1. **DynamoDB**: Crea una tabla llamada `TasksTable` con `taskId` (String) como Partition Key.
+2. **Lambda**: Crea una función en Node.js (ej. `TasksApiHandler`) con permisos de lectura/escritura hacia DynamoDB y agrega tu lógica CRUD de tareas.
+3. **API Gateway**:
+   - Crea una REST API y añade un recurso `/tasks` (y un sub-recurso `/{taskId}`).
+   - Habilita **CORS** para ambos recursos.
+   - Crea un **Cognito Authorizer** vinculado a tu User Pool.
+   - Crea métodos **ANY** en ambas rutas con integración **Lambda Proxy** apuntando a tu función Lambda.
+   - Protege los métodos en _Method Request_ seleccionando tu Cognito Authorizer.
+   - Realiza un _Deploy API_ (ej. stage `prod`) y copia la **Invoke URL**.
+
+---
+
 ### Mapeo de Variables de Entorno (`.env`)
 
 Crea un archivo `.env` en la raíz del proyecto con los valores obtenidos de los pasos anteriores:
 
 ```env
+# AWS Cognito
 EXPO_PUBLIC_COGNITO_USER_POOL_ID=sa-east-1_XXXXXXXX
 EXPO_PUBLIC_COGNITO_CLIENT_ID=12XXXxxxXXXxxx3
 EXPO_PUBLIC_COGNITO_DOMAIN=sa-east-1_XXXXXXXX.auth.sa-east-1.amazoncognito.com
+
+# AWS API Gateway Backend
+EXPO_PUBLIC_API_URL=https://<tu-api-id>.execute-api.sa-east-1.amazonaws.com/prod
+EXPO_PUBLIC_USE_MOCK_BACKEND=true # Cambia a false para usar la API real
 ```
 
 ---
@@ -171,7 +251,7 @@ En este proyecto se adoptó un **enfoque híbrido**, combinando **UI Propia** pa
 
 ### Unit Testing (Jest)
 
-- **23 / 23 Pruebas Unitarias Pasadas (100%)**.
+- **28 / 28 Pruebas Unitarias Pasadas (100%)**.
 - Cobertura de lógica de sesión, verificación de firma JWT, expiración de tokens, middleware de autorización, resiliencia offline (`AsyncStorage` cache), reintentos exponenciales HTTP 5xx y servicio de observabilidad.
 - Comando: `pnpm test`.
 

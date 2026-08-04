@@ -13,6 +13,7 @@ export const ProfileScreen = ({ navigation }: any) => {
     user,
     tokens,
     idTokenClaims,
+    accessTokenClaims,
     showSensitiveData,
     reAuthLoading,
     handleSensitiveReAuth,
@@ -102,11 +103,10 @@ export const ProfileScreen = ({ navigation }: any) => {
 
           <View style={styles.fieldRow}>
             <Typography variant="caption" color={colors.textSecondary}>
-              SCOPES CLAIM:
+              SCOPES CLAIM (Access Token):
             </Typography>
             <Typography variant="body" style={styles.fieldValue}>
-              {idTokenClaims?.scope ||
-                "openid tasks/read tasks/write aws.cognito.signin.user.admin"}
+              {accessTokenClaims?.scope || "Sin scopes definidos"}
             </Typography>
           </View>
         </Card>

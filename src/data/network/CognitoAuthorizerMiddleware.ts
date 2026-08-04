@@ -24,8 +24,37 @@ export class CognitoAuthorizerMiddleware {
 
   static handleTasksEndpoint(
     authHeader: string | undefined,
-    requiredScopes: string[] = ["tasks/read", "aws.cognito.signin.user.admin"],
+    requiredScopesOrOptions?:
+      | string[]
+      | {
+          method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+          body?: any;
+          taskId?: string;
+          requiredScopes?: string[];
+        },
+    methodArg: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" = "GET",
   ): { status: number; data: any; message?: string } {
+    let method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" = methodArg;
+    let body: any = undefined;
+    let taskId: string | undefined = undefined;
+    let requiredScopes: string[] | undefined = undefined;
+
+    if (Array.isArray(requiredScopesOrOptions)) {
+      requiredScopes = requiredScopesOrOptions;
+    } else if (requiredScopesOrOptions) {
+      method = requiredScopesOrOptions.method || methodArg;
+      body = requiredScopesOrOptions.body;
+      taskId = requiredScopesOrOptions.taskId;
+      requiredScopes = requiredScopesOrOptions.requiredScopes;
+    }
+
+    if (!requiredScopes) {
+      requiredScopes =
+        method === "GET"
+          ? ["tasks/read", "aws.cognito.signin.user.admin"]
+          : ["tasks/write", "aws.cognito.signin.user.admin"];
+    }
+
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       LoggerService.logAuthZCheck("/tasks", requiredScopes, false, 401);
       return {
@@ -54,9 +83,43 @@ export class CognitoAuthorizerMiddleware {
       };
     }
 
-    return {
-      status: 200,
-      data: this.mockTasks,
-    };
+    if (method === "GET") {
+      return { status: 200, data: [...this.mockTasks] };
+    }
+
+    if (method === "POST") {
+      const newTask: TaskModel = {
+        taskId:
+          body?.taskId || `${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+        titleText: body?.title || body?.titleText || "Nueva tarea AWS",
+        descriptionText: body?.description || body?.descriptionText,
+        isCompleted: body?.isCompleted ?? false,
+        createdAtIso: new Date().toISOString(),
+        ownerUserId: body?.ownerUserId || body?.userId || "demo-user-id",
+      };
+      this.mockTasks.unshift(newTask);
+      return { status: 201, data: newTask };
+    }
+
+    if (method === "PATCH" || method === "PUT") {
+      const targetId = taskId;
+      const index = this.mockTasks.findIndex((t) => t.taskId === targetId);
+      if (index === -1) {
+        return { status: 404, data: null, message: `Task ${targetId} not found` };
+      }
+      this.mockTasks[index] = {
+        ...this.mockTasks[index],
+        ...body,
+      };
+      return { status: 200, data: this.mockTasks[index] };
+    }
+
+    if (method === "DELETE") {
+      const targetId = taskId;
+      this.mockTasks = this.mockTasks.filter((t) => t.taskId !== targetId);
+      return { status: 200, data: { success: true } };
+    }
+
+    return { status: 200, data: this.mockTasks };
   }
 }

@@ -20,6 +20,7 @@ export const useProfileViewModel = (navigation?: any) => {
 
   const [tokens, setTokens] = useState<AuthTokens | null>(null);
   const [idTokenClaims, setIdTokenClaims] = useState<JwtPayload | null>(null);
+  const [accessTokenClaims, setAccessTokenClaims] = useState<JwtPayload | null>(null);
   const [showSensitiveData, setShowSensitiveData] = useState(false);
   const [reAuthLoading, setReAuthLoading] = useState(false);
 
@@ -27,9 +28,11 @@ export const useProfileViewModel = (navigation?: any) => {
     getTokens()
       .then((t) => {
         setTokens(t);
-        if (t?.idToken || t?.accessToken) {
-          const claims = parseJwtPayload(t.idToken || t.accessToken);
-          setIdTokenClaims(claims);
+        if (t?.idToken) {
+          setIdTokenClaims(parseJwtPayload(t.idToken));
+        }
+        if (t?.accessToken) {
+          setAccessTokenClaims(parseJwtPayload(t.accessToken));
         }
       })
       .catch(() => {});
@@ -58,6 +61,7 @@ export const useProfileViewModel = (navigation?: any) => {
     user,
     tokens,
     idTokenClaims,
+    accessTokenClaims,
     showSensitiveData,
     reAuthLoading,
     handleSensitiveReAuth,
