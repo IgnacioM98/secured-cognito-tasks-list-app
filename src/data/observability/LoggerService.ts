@@ -75,6 +75,25 @@ export class LoggerService {
     });
   }
 
+  private static redactPII(username?: string): string {
+    if (!username || username === "none") return "none";
+
+    // If it's an email, mask the local part
+    if (username.includes("@")) {
+      const [localPart, domain] = username.split("@");
+      const maskedLocal =
+        localPart.length > 2
+          ? `${localPart.charAt(0)}***${localPart.charAt(localPart.length - 1)}`
+          : "***";
+      return `${maskedLocal}@${domain}`;
+    }
+
+    // If it's a UUID or normal string
+    return username.length > 4
+      ? `${username.substring(0, 2)}***${username.substring(username.length - 2)}`
+      : "***";
+  }
+
   static logAuthEvent(
     event:
       | "LOGIN_SUCCESS"
@@ -87,7 +106,7 @@ export class LoggerService {
     details?: Record<string, any>,
   ) {
     this.info(`Auth Lifecycle Event: ${event}`, {
-      username: username || "none",
+      username: this.redactPII(username),
       ...details,
     });
   }

@@ -192,7 +192,15 @@ export class AmplifyAuthRepository implements IAuthRepository {
         ).catch(() => {});
       }
       await SecureStore.deleteItemAsync("refresh_token").catch(() => {});
-      LoggerService.logAuthEvent("LOGOUT");
+      let email = "unknown";
+      try {
+        const user = await this.getCurrentUser();
+        if (user?.email) email = user.email;
+      } catch {
+        // ignore
+      }
+
+      LoggerService.logAuthEvent("LOGOUT", email);
     } catch {
       // ignore
     }
@@ -243,7 +251,8 @@ export class AmplifyAuthRepository implements IAuthRepository {
         return null;
       }
 
-      LoggerService.logAuthEvent("TOKEN_REFRESH");
+      const email = session.tokens.idToken?.payload?.email?.toString() || "unknown";
+      LoggerService.logAuthEvent("TOKEN_REFRESH", email);
       return {
         accessToken: session.tokens.accessToken.toString(),
         idToken: session.tokens.idToken?.toString(),

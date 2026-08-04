@@ -16,8 +16,7 @@ Amplify.configure({
       signUpVerificationMethod: "code",
       loginWith: {
         oauth: {
-          domain:
-            ENV.COGNITO_DOMAIN || "sa-east-1p7ahhb27k.auth.sa-east-1.amazoncognito.com",
+          domain: ENV.COGNITO_DOMAIN,
           scopes: ["openid", "email", "profile"],
           redirectSignIn: ["com.igmilla.testauthapp://"],
           redirectSignOut: ["com.igmilla.testauthapp://"],
