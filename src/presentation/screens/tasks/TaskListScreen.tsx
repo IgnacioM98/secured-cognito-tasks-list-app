@@ -58,7 +58,7 @@ export const TaskListScreen = ({ navigation }: Props) => {
         {!!error && (
           <Card style={styles.errorCard}>
             <Typography variant="body" color={colors.danger}>
-              ⚠️ {error}
+              {error}
             </Typography>
           </Card>
         )}

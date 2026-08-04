@@ -1,6 +1,13 @@
 import { create } from "zustand";
 import { Task } from "../../../domain/entities/Task";
-import { MockTaskRepository } from "../../../data/repositories/MockTaskRepository";
+import { AwsTaskRepository } from "../../../data/repositories/AwsTaskRepository";
+import { AmplifyAuthRepository } from "../../../data/repositories/AmplifyAuthRepository";
+import { AxiosHttpClient } from "../../../data/network/AxiosHttpClient";
+import {
+  GetTokensUseCase,
+  RefreshTokenUseCase,
+  SignOutUseCase,
+} from "../../../domain/usecases/auth";
 import {
   GetTasksUseCase,
   CreateTaskUseCase,
@@ -8,7 +15,18 @@ import {
   DeleteTaskUseCase,
 } from "../../../domain/usecases/tasks";
 
-const taskRepo = new MockTaskRepository();
+const authRepo = new AmplifyAuthRepository();
+const getTokensUseCaseAuth = new GetTokensUseCase(authRepo);
+const refreshTokenUseCaseAuth = new RefreshTokenUseCase(authRepo);
+const signOutUseCaseAuth = new SignOutUseCase(authRepo);
+
+const httpClient = new AxiosHttpClient({
+  getTokensUseCase: getTokensUseCaseAuth,
+  refreshTokenUseCase: refreshTokenUseCaseAuth,
+  signOutUseCase: signOutUseCaseAuth,
+});
+
+const taskRepo = new AwsTaskRepository(httpClient);
 
 const getTasksUseCase = new GetTasksUseCase(taskRepo);
 const createTaskUseCase = new CreateTaskUseCase(taskRepo);
